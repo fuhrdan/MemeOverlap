@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11141b">
+<meta name="description" content="Hide a message across two meme images using visual secret sharing. Create, overlap and reveal entirely in your browser.">
+<title>MemeOverlap — Visual Cryptography Studio</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="src/codec.js"></script>
+<script defer src="src/jpeg-codec.js"></script>
+<script defer src="src/hunter-codec.js"></script>
+<script defer src="src/overlay-codec.js"></script>
+<script defer src="src/samples.js"></script>
+<script defer src="src/demo.js"></script>
+<script defer src="src/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a href="#" class="brand" aria-label="MemeOverlap home"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span><span>Meme<span class="accent">Overlap</span><small>VISUAL CRYPTOGRAPHY</small></span></a>
+  <nav aria-label="Mode" class="tabs">
+    <button id="tab-create" class="tab active" aria-selected="true" type="button">Create</button>
+    <button id="tab-reveal" class="tab" aria-selected="false" type="button">Overlap images</button>
+    <button id="tab-hunter" class="tab" aria-selected="false" type="button">Hunter · Advanced</button>
+  </nav>
+  <div class="local"><span></span> Local &amp; private</div>
+</header>
+<main>
+  <section class="hero">
+    <div><h1>Two memes. <span>One secret.</span></h1><p>Upload two graphics, hide a message, and reveal it by overlapping the images.</p></div>
+    <div class="version">v2.1.0</div>
+  </section>
+  <section id="create-view" class="studio">
+    <aside class="panel settings">
+      <h2>Setup</h2>
+      <label for="message">Secret message</label>
+      <textarea id="message" maxlength="140" rows="4" spellcheck="false">SECRET
+MESSAGE</textarea>
+      <div class="meta"><span id="message-count"></span><span id="message-limit">140 characters max</span></div>
+      <div class="field-group">
+        <label for="format">Image format</label>
+        <select id="format"><option value="4:3">4:3 · Classic meme</option><option value="1:1">1:1 · Square</option><option value="16:9">16:9 · Wide</option><option value="3:4">3:4 · Portrait</option></select>
+      </div>
+      <div class="field-group">
+        <label for="resolution">Output width</label>
+        <select id="resolution"><option value="320">640 px</option><option selected value="480">960 px</option><option value="640">1280 px</option></select>
+      </div>
+      <div class="field-group">
+        <label for="fit">Image fitting</label>
+        <select id="fit"><option value="cover">Crop to fill</option><option value="contain">Keep entire image</option></select>
+      </div>
+      <div class="field-group">
+        <label for="style">Share appearance</label>
+        <select id="style"><option value="direct" selected>Direct overlay JPG · Normal 50%</option><option value="hunter">Advanced Hunter JPG</option><option value="jpeg">Subtle JPEG v1.1</option><option value="color">Direct color PNG · Multiply</option><option value="bold">Direct color PNG · Stronger texture</option><option value="mono">Black &amp; white · Classic PNG</option></select>
+      </div>
+      <div id="direct-settings" class="field-group">
+        <label for="texture-strength">JPEG texture strength <span id="texture-value">14</span></label>
+        <input id="texture-strength" type="range" min="6" max="36" step="1" value="14">
+        <p class="help">Direct JPG keeps each image recognizable in grayscale. Warm/cool texture cancels outside the message when both are stacked at 50% opacity.</p>
+      </div>
+      <button class="primary" id="generate" type="button">Generate image shares <span aria-hidden="true">→</span></button>
+      <button class="subtle" id="samples" type="button">Restore example memes</button>
+      <div class="status" id="create-status" role="status" aria-live="polite"></div>
+      <details><summary>How does it work?</summary><p>Direct JPG stores complementary color texture in the two grayscale images. Their normal 50% blend cancels texture everywhere except the message. Any editor with layers and saturation controls can reveal it. Hunter and older codecs remain optional.</p></details>
+    </aside>
+    <div class="workspace">
+      <section class="panel input-panel">
+        <div class="section-head"><h2>Source memes</h2><span>Choose two images</span></div>
+        <div class="pair">
+          <article class="source-tile">
+            <div class="tile-head"><span class="chip a">A</span><div><strong>First meme</strong><small id="name-a">Example meme</small></div></div>
+            <canvas id="source-a" aria-label="First source meme preview"></canvas>
+            <input class="file" id="file-a" type="file" accept="image/*" aria-label="Upload first meme">
+            <label class="upload" for="file-a">Replace image <span>↑</span></label>
+          </article>
+          <article class="source-tile">
+            <div class="tile-head"><span class="chip b">B</span><div><strong>Second meme</strong><small id="name-b">Example meme</small></div></div>
+            <canvas id="source-b" aria-label="Second source meme preview"></canvas>
+            <input class="file" id="file-b" type="file" accept="image/*" aria-label="Upload second meme">
+            <label class="upload" for="file-b">Replace image <span>↑</span></label>
+          </article>
+        </div>
+      </section>
+      <section class="panel output-panel">
+        <div class="section-head"><h2>Encoded shares</h2><span id="output-size"></span></div><div id="pair-id" class="pair-id" hidden></div>
+        <div class="pair">
+          <article class="output-tile">
+            <div class="tile-head"><span class="chip a">A</span><strong>Share A</strong></div>
+            <canvas id="share-a" aria-label="Encoded first meme share"></canvas>
+            <button id="download-a" class="secondary" type="button" disabled>Download A · JPG</button>
+          </article>
+          <article class="output-tile">
+            <div class="tile-head"><span class="chip b">B</span><strong>Share B</strong></div>
+            <canvas id="share-b" aria-label="Encoded second meme share"></canvas>
+            <button id="download-b" class="secondary" type="button" disabled>Download B · JPG</button>
+          </article>
+        </div>
+      </section>
+      <section class="panel reveal-panel">
+        <div class="section-head"><h2><span class="reveal-icon">◈</span> The reveal</h2><div class="toggle" aria-label="Reveal display mode"><button type="button" id="mode-overlap" aria-pressed="true" class="selected">Overlap</button><button type="button" id="mode-clean" aria-pressed="false">Isolate color</button></div></div>
+        <div class="reveal-stage"><canvas id="reveal-canvas" aria-label="Combined secret message"></canvas></div>
+        <div id="create-overlay-settings" class="overlay-settings">
+          <label for="create-boost">Saturation boost <span id="create-boost-value">5×</span></label>
+          <input id="create-boost" type="range" min="1" max="12" step="1" value="5">
+          <p class="help">Set to 1× to see an unprocessed, ordinary 50% opacity blend.</p>
+        </div><div id="create-secret-text" class="secret-text" hidden></div><div class="reveal-foot"><p id="reveal-hint">Both shares are automatically aligned and their embedded patterns compared.</p><button id="download-reveal" class="secondary" type="button" disabled>Download reveal · PNG</button></div>
+      </section>
+    </div>
+  </section>
+  <section id="reveal-view" hidden>
+    <div class="panel decoder">
+      <div class="section-head"><div><h2>Overlap two images</h2><p>Load two encoded graphics. Stack the second over the first with Normal blending and 50% opacity.</p></div></div>
+      <div class="pair">
+        <article class="source-tile"><div class="tile-head"><span class="chip a">A</span><strong id="decode-name-a">Share A</strong></div><canvas id="decode-a" aria-label="Imported first share"></canvas><input class="file" id="decode-file-a" type="file" accept="image/png,image/jpeg" aria-label="Load first JPG or PNG share"><label class="upload" for="decode-file-a">Load image share A ↑</label></article>
+        <article class="source-tile"><div class="tile-head"><span class="chip b">B</span><strong id="decode-name-b">Share B</strong></div><canvas id="decode-b" aria-label="Imported second share"></canvas><input class="file" id="decode-file-b" type="file" accept="image/png,image/jpeg" aria-label="Load second JPG or PNG share"><label class="upload" for="decode-file-b">Load image share B ↑</label></article>
+      </div>
+      <div class="decoder-type"><label for="decode-format">Share encoding</label><select id="decode-format"><option value="direct" selected>Direct JPG — normal 50% overlay</option><option value="hunter">Hunter v2 · auto restore</option><option value="jpeg">Subtle JPEG (v1.1)</option><option value="classic">Classic PNG (v1.0+)</option></select></div><button class="primary decode-button" id="decode-generate" type="button" disabled>Overlap images →</button>
+      <div id="decode-status" class="status" role="status" aria-live="polite">Waiting for two image shares.</div>
+      <div class="section-head"><h2>Recovered message</h2><div class="toggle"><button id="decode-mode-overlap" class="selected" aria-pressed="true">Overlap</button><button id="decode-mode-clean" aria-pressed="false">Isolate color</button></div></div>
+      <div id="overlap-controls" class="overlay-controls">
+        <div class="overlay-field"><label for="layer-opacity">Top layer opacity <span id="opacity-value">50%</span></label><input id="layer-opacity" type="range" min="0" max="100" value="50"></div>
+        <div class="overlay-field"><label for="layer-boost">Saturation boost <span id="boost-value">5×</span></label><input id="layer-boost" type="range" min="1" max="12" value="5"></div>
+        <div class="overlay-field"><label for="layer-x">Horizontal offset <span id="x-value">0 px</span></label><input id="layer-x" type="range" min="-128" max="128" value="0"></div>
+        <div class="overlay-field"><label for="layer-y">Vertical offset <span id="y-value">0 px</span></label><input id="layer-y" type="range" min="-128" max="128" value="0"></div>
+        <div class="overlay-field"><label for="layer-blend">Blend mode</label><select id="layer-blend"><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="difference">Difference</option></select></div>
+        <button id="reset-overlap" class="secondary" type="button">Reset to 50% alignment</button>
+      </div><p class="help">Drag the top image or use offsets to explore alignment. For direct JPG, keep Normal, 50%, and both offsets at zero.</p>
+      <div class="reveal-stage"><canvas id="decode-result" aria-label="Recovered secret message"></canvas></div>
+      <div id="decoded-secret-text" class="secret-text" hidden></div>
+      <button id="decode-download" class="secondary" type="button" disabled>Download reveal · PNG</button>
+    </div>
+  </section>
+
+  <section id="hunter-view" hidden>
+    <div class="hunter-layout">
+      <aside class="panel hunt-controls">
+        <h2>Hunter workspace</h2>
+        <p>Import a mixed collection of downloaded images. Hunter looks for hidden v2 pair identifiers and verifies the recovered message.</p>
+        <input id="hunt-files" class="file" type="file" accept="image/*" multiple aria-label="Choose images to hunt">
+        <label class="upload hunt-upload" for="hunt-files">Add image files <span>↑</span></label>
+        <div id="hunt-queue-info" class="meta">0 / 100 images selected</div>
+        <div class="hunt-options">
+          <label><input id="hunt-resize" type="checkbox" checked> Restore likely original size</label>
+          <label><input id="hunt-legacy" type="checkbox"> Also rank legacy JPG candidates</label>
+          <p>Legacy ranking uses visual structure, not message verification.</p>
+        </div>
+        <button class="primary" id="hunt-start" type="button" disabled>Scan collection →</button>
+        <button class="secondary" id="hunt-demo" type="button">Try a mixed demo collection</button>
+        <button class="subtle" id="hunt-clear" type="button">Clear collection</button>
+        <button class="subtle" id="hunt-cancel" type="button" hidden>Stop scan</button>
+        <div id="hunt-status" class="status" role="status" aria-live="polite">Add the images you want to investigate.</div>
+        <progress id="hunt-progress" value="0" max="1" aria-label="Scan progress"></progress>
+        <button id="hunt-report" class="secondary" type="button" disabled>Export results · JSON</button>
+      </aside>
+      <div class="hunt-workspace">
+        <div class="metrics">
+          <div class="panel metric"><span>Scanned</span><strong id="stat-scanned">0</strong></div>
+          <div class="panel metric"><span>Tagged</span><strong id="stat-tagged">0</strong></div>
+          <div class="panel metric"><span>Verified pairs</span><strong id="stat-verified">0</strong></div>
+          <div class="panel metric"><span>Possible combinations</span><strong id="stat-combos">0</strong></div>
+        </div>
+        <section class="panel"><div class="section-head"><h2>Discovered messages</h2><span id="hunt-result-count">No results</span></div><div id="hunt-results" class="hunt-results"><div class="empty-hunt">Matching A/B shares and verified messages will appear here.</div></div></section>
+        <section class="panel" id="legacy-panel" hidden><div class="section-head"><h2>Legacy visual candidates</h2><span id="legacy-count">Unverified</span></div><div id="legacy-results" class="legacy-results"></div></section>
+        <section class="panel"><div class="section-head"><h2>Image inventory</h2><span id="hunt-inventory-count">No images</span></div><div class="inventory-scroll"><table class="inventory"><thead><tr><th>File</th><th>Dimensions</th><th>Detection</th><th>Pair ID</th></tr></thead><tbody id="hunt-inventory"></tbody></table></div></section>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><span>MemeOverlap</span><span>Direct JPG: Normal blend, 50% opacity. Classic PNG: Multiply. Use original dimensions.</span></footer>
+</body>
+</html>
